@@ -9,7 +9,7 @@ const bcrypt = require("bcryptjs");
 const { query, initDb, transaction } = require("./db");
 const { normalizeEvidence,insertEvidence,createEarlyCollector } = require("./early-projects");
 const { createDirectorySync,directoryMatches,coverageSummary,SOURCES:directorySources } = require("./organization-directory");
-const {opportunityOptions,opportunityOrder}=require("./project-search-options");
+const {opportunityOptions,opportunityOrder,COMPLETED_EXCLUDED_SQL}=require("./project-search-options");
 const { profiles, scoreProject } = require("./scoring");
 const {recordAudit,auditView,summarize:summarizeArchhubProbe}=require("./archhub-audit");
 const { permitDate, permitLifecycle } = require("./archhub");
@@ -1012,6 +1012,7 @@ app.get("/api/projects", async (req, res) => {
     if (['investor','client','designer','supervisor','contractor','owner','developer','applicant','operator'].includes(contact)) add(contact, "(EXISTS (SELECT 1 FROM project_contacts pc WHERE pc.project_id=p.id AND pc.role=?) OR EXISTS(SELECT 1 FROM project_party_evidence pe WHERE pe.project_id=p.id AND pe.role=?) OR EXISTS(SELECT 1 FROM project_group_contacts gc WHERE gc.group_id=p.project_group_id AND gc.role=?))");
     if(opportunity.minArea!==null){params.push(opportunity.minArea);where.push(opportunity.includeUnknownArea?`(p.area_sqm >= $${params.length} OR p.area_sqm IS NULL OR p.area_sqm<=0)`:`p.area_sqm >= $${params.length}`);}
     if(opportunity.phase==='early')where.push("p.stage IN ('REVIEW','PERMIT')");
+    where.push(COMPLETED_EXCLUDED_SQL);
     const dateColumn = dateField === "collected" ? "p.created_at::date" : "CASE WHEN p.stage = 'PERMIT' THEN p.permit_date WHEN p.stage = 'STARTED' THEN p.start_date WHEN p.stage = 'BID' THEN p.source_updated_at WHEN p.stage = 'COMPLETED' THEN p.completion_date ELSE COALESCE(p.permit_date,p.start_date,p.source_updated_at) END";
     for (const [value,op] of [[from,">="],[to,"<="]]) {
       if (!value) continue;
