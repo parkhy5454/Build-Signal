@@ -7,7 +7,7 @@ const ROLES=['investor','client','owner','developer','applicant','designer','con
 const STAGES=['REVIEW','DESIGN','PERMIT','BID','CONTRACT','AWARDED','STARTED','COMPLETED'];
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 const clean=value=>String(value||'').replace(/[\t ]+/g,' ').trim();
-function officialUrl(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&u.hostname.includes('.')?u.href:null;}catch{return null;}}
+function officialUrl(value){try{const u=new URL(value),host=u.hostname.toLowerCase();return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&host.includes('.')&&!/\.(?:example|invalid|test|localhost)$/.test(host)?u.href:null;}catch{return null;}}
 function normalizeEvidence(input){
  const role=String(input.role||''),organization=clean(input.organization),url=officialUrl(input.source_url);
  const stage=input.stage||'REVIEW',scope=input.contact_scope||'company';
