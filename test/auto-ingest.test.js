@@ -57,8 +57,23 @@ test('automatic bid window failure stops subsequent windows and leaves failed in
   let fetched=0,reserved=0;const checkpoints=[];
   const ctx={g2bPause:async()=>{},g2bFormatKst:d=>d.toISOString(),g2bFetchPage:async()=>{fetched++;if(failure)throw Error('API unavailable');return {items:[],total:0};},query:async()=>({rows:[]})};
   vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);
-  const job={automatic:true,beginningAt:'2026-11-12T00:00:00Z',endedAt:'2026-11-12T02:00:00Z',completedWindows:0,received:0,inserted:0,updated:0,skipped:0,pages:0,errors:[],beforePage:async()=>reserved++,onWindowSuccess:async to=>checkpoints.push(to)};
+  const job={operations:['works'],automatic:true,beginningAt:'2026-11-12T00:00:00Z',endedAt:'2026-11-12T02:00:00Z',completedWindows:0,received:0,inserted:0,updated:0,skipped:0,pages:0,errors:[],beforePage:async()=>reserved++,onWindowSuccess:async to=>checkpoints.push(to)};
   await ctx.g2bRunJob(job);
   assert.equal(checkpoints.length,failure?0:2);assert.equal(fetched,failure?3:2);assert.equal(reserved,fetched);assert.equal(job.status,failure?'partial':'completed');
  }
+});
+test('automatic bid run fetches works and services per window and checkpoints only after both succeed',async()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),source=fs.readFileSync(require.resolve('../src/server'),'utf8');
+ const start=source.indexOf('async function g2bRunJob('),end=source.indexOf("app.post('/api/admin/g2b/sync'",start);
+ const calls=[];let failServices=false;
+ const ctx={g2bPause:async()=>{},g2bFormatKst:d=>d.toISOString(),query:async()=>({rows:[]}),
+  g2bFetchPage:async(from,to,page,operation)=>{calls.push([from.toISOString(),operation]);if(failServices&&operation==='services')throw Error('services down');return {items:[],total:0};}};
+ vm.createContext(ctx);vm.runInContext(source.slice(start,end),ctx);
+ const job={automatic:true,beginningAt:'2026-11-12T00:00:00Z',endedAt:'2026-11-12T01:00:00Z',completedWindows:0,received:0,inserted:0,updated:0,skipped:0,pages:0,errors:[],beforePage:async()=>{},onWindowSuccess:async()=>{}};
+ const checkpoints=[];job.onWindowSuccess=async to=>checkpoints.push(to);
+ await ctx.g2bRunJob(job);
+ assert.deepEqual(calls.map(c=>c[1]),['works','services']);assert.equal(checkpoints.length,1);assert.equal(job.status,'completed');
+ failServices=true;calls.length=0;checkpoints.length=0;const job2={...job,errors:[],status:undefined,onWindowSuccess:async to=>checkpoints.push(to)};
+ await ctx.g2bRunJob(job2);
+ assert.equal(checkpoints.length,0,'window must not checkpoint when services failed');assert.equal(job2.status,'partial');
 });

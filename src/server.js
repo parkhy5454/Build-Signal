@@ -196,13 +196,20 @@ const g2bFormatKst = d => {
   return `${v.year}${v.month}${v.day}${v.hour}${v.minute}`;
 };
 const g2bPause = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function g2bFetchPage(start, end, page) {
+// 나라장터 입찰공고 오퍼레이션. works(공사)는 활용 확인된 엔드포인트입니다.
+// services(용역·설계 공모 포함)는 같은 서비스의 명명 규칙을 따른 값이므로, 활용신청 후 실제 응답으로 1회 검증해야 합니다.
+const G2B_BID_ENDPOINTS = {
+  works: 'https://apis.data.go.kr/1230000/ad/BidPublicInfoService02/getBidPblancListInfoCnstwk02',
+  services: 'https://apis.data.go.kr/1230000/ad/BidPublicInfoService02/getBidPblancListInfoServc02'
+};
+async function g2bFetchPage(start, end, page, operation = 'works') {
+  const endpoint = G2B_BID_ENDPOINTS[operation];
+  if (!endpoint) throw new Error(`지원하지 않는 나라장터 입찰 오퍼레이션: ${operation}`);
   const params = new URLSearchParams({
     serviceKey: process.env.G2B_SERVICE_KEY,
     pageNo: String(page), numOfRows: '100', inqryDiv: '1',
     inqryBgnDt: g2bFormatKst(start), inqryEndDt: g2bFormatKst(end), type: 'json'
   });
-  const endpoint = 'https://apis.data.go.kr/1230000/ad/BidPublicInfoService02/getBidPblancListInfoCnstwk02';
   const response = await fetch(`${endpoint}?${params}`, {
     headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(30000)
   });
@@ -267,15 +274,17 @@ async function g2bRunJob(job) {
     for (let i = 0; i < job.totalWindows; i++) {
       const from = new Date(beginning.getTime() + i * windowMs);
       const to = new Date(Math.min(from.getTime() + windowMs - 60000, end.getTime()));
-      let page = 1;
       try {
+        // 공사(works)와 용역(services)을 같은 시간 구간에서 각각 전 페이지 조회한 뒤에만 구간을 확정합니다.
+        for (const operation of (job.operations || ['works', 'services'])) {
+        let page = 1;
         while (true) {
           // 과도한 페이지 반복을 방지하고, 누락 가능성은 오류로 보고합니다.
           if (page > 100) throw new Error('한 시간 구간에서 100페이지를 초과했습니다.');
           let result;
           for (let attempt = 0; attempt < 3; attempt++) {
             if(job.beforePage)await job.beforePage();
-            try { result = await g2bFetchPage(from, to, page); break; }
+            try { result = await g2bFetchPage(from, to, page, operation); break; }
             catch (e) { if (attempt === 2) throw e; await g2bPause(1500 * (attempt + 1)); }
           }
           const { items, total } = result;
@@ -336,6 +345,7 @@ async function g2bRunJob(job) {
           if (!items.length || items.length < 100 || (total !== null && page * 100 >= total)) break;
           page++;
           await g2bPause(150);
+        }
         }
         if(job.onWindowSuccess)await job.onWindowSuccess(to.toISOString());
       } catch (e) {
