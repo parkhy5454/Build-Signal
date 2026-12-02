@@ -62,7 +62,7 @@ test('automatic bid window failure stops subsequent windows and leaves failed in
   assert.equal(checkpoints.length,failure?0:2);assert.equal(fetched,failure?3:2);assert.equal(reserved,fetched);assert.equal(job.status,failure?'partial':'completed');
  }
 });
-test('automatic bid run fetches works and services per window and checkpoints only after both succeed',async()=>{
+test('automatic bid run fetches works and services per window; services failure does not block works checkpoint',async()=>{
  const fs=require('node:fs'),vm=require('node:vm'),source=fs.readFileSync(require.resolve('../src/server'),'utf8');
  const start=source.indexOf('async function g2bRunJob('),end=source.indexOf("app.post('/api/admin/g2b/sync'",start);
  const calls=[];let failServices=false;
@@ -75,5 +75,6 @@ test('automatic bid run fetches works and services per window and checkpoints on
  assert.deepEqual(calls.map(c=>c[1]),['works','services']);assert.equal(checkpoints.length,1);assert.equal(job.status,'completed');
  failServices=true;calls.length=0;checkpoints.length=0;const job2={...job,errors:[],status:undefined,onWindowSuccess:async to=>checkpoints.push(to)};
  await ctx.g2bRunJob(job2);
- assert.equal(checkpoints.length,0,'window must not checkpoint when services failed');assert.equal(job2.status,'partial');
+ // 용역 실패는 공사 수집 체크포인트를 막지 않고, 경고로만 남습니다.
+ assert.equal(checkpoints.length,1,'services failure must not block works checkpoint');assert.equal(job2.status,'completed');assert.equal(job2.warnings.length,1);
 });

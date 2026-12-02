@@ -275,8 +275,9 @@ async function g2bRunJob(job) {
       const from = new Date(beginning.getTime() + i * windowMs);
       const to = new Date(Math.min(from.getTime() + windowMs - 60000, end.getTime()));
       try {
-        // 공사(works)와 용역(services)을 같은 시간 구간에서 각각 전 페이지 조회한 뒤에만 구간을 확정합니다.
+        // 공사(works) 실패는 구간을 확정하지 않습니다. 용역(services) 실패는 공사 수집을 막지 않고 경고로만 남깁니다.
         for (const operation of (job.operations || ['works', 'services'])) {
+        try {
         let page = 1;
         while (true) {
           // 과도한 페이지 반복을 방지하고, 누락 가능성은 오류로 보고합니다.
@@ -346,6 +347,10 @@ async function g2bRunJob(job) {
           page++;
           await g2bPause(150);
         }
+        } catch (e) {
+          if (operation === 'works') throw e;
+          (job.warnings ||= []).push(`${g2bFormatKst(from)}~${g2bFormatKst(to)} 용역: ${e.message}`.slice(0, 300));
+        }
         }
         if(job.onWindowSuccess)await job.onWindowSuccess(to.toISOString());
       } catch (e) {
@@ -358,7 +363,7 @@ async function g2bRunJob(job) {
     job.status = job.errors.length ? 'partial' : 'completed';
     await query("INSERT INTO ingest_logs(source,received_count,inserted_count,status,message) VALUES($1,$2,$3,$4,$5)",
       ['g2b_bid', job.received, job.inserted, job.errors.length ? 'ERROR' : 'SUCCESS',
-       `${job.automatic?'automatic':'7day'} sync: updated=${job.updated}, skipped=${job.skipped}, failed_windows=${job.errors.length}`]);
+       `${job.automatic?'automatic':'7day'} sync: updated=${job.updated}, skipped=${job.skipped}, failed_windows=${job.errors.length}, services_warnings=${(job.warnings||[]).length}`]);
   } catch (e) {
     job.status = 'failed'; job.errors.push(String(e.message));
   } finally { job.finishedAt = new Date().toISOString(); }
