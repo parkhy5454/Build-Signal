@@ -54,15 +54,15 @@ async function search(page=1){
 }
 async function recommendations(){return window.RecommendationSearch.load();}
 async function favorites(){try{const d=await api("/api/favorites");$("favoriteResults").innerHTML=d.rows.length?d.rows.map(p=>card(p)).join(""):'<div class="panel">관심 현장이 없습니다. 현장 상세에서 ☆ 관심 등록을 눌러주세요.</div>';}catch(e){$("favoriteResults").innerHTML=`<div class="notice">${esc(e.message)}</div>`;}}
-const roleLabels={client:'발주기관',designer:'설계사',supervisor:'감리사',contractor:'시공사'};
+const roleLabels={investor:'투자자',client:'발주처·발주기관',owner:'건축주',developer:'시행사',applicant:'신청인',designer:'설계사',supervisor:'감리사',contractor:'시공사',operator:'운영사'};
 function contactCard(c){
  const contact=(c.person_name?`<div class="contact-person">담당자 ${esc(c.person_name)}${c.department?' · '+esc(c.department):''}</div>`:'<div class="contact-person">담당자 미확인</div>');
  const phone=c.phone&&/^[+0-9() .-]{7,25}$/.test(c.phone)?`<a class="contact-link" href="tel:${esc(c.phone.replace(/[^+0-9]/g,''))}">☎ ${esc(c.phone)}</a>`:'<span class="contact-unavailable">전화 미확인</span>';
  const email=c.email&&/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(c.email)?`<a class="contact-link" href="mailto:${esc(c.email)}">✉ ${esc(c.email)}</a>`:'<span class="contact-unavailable">이메일 미확인</span>';
  const target=ProjectSource.classify(c.source_url,c.source);
- const url=['detail','document'].includes(target.kind)&&target.url?`<a href="${esc(target.url)}" target="_blank" rel="noopener noreferrer">${esc(target.label)} ↗</a>`:'';
+ const url=['detail','document','reference'].includes(target.kind)&&target.url?`<a href="${esc(target.url)}" target="_blank" rel="noopener noreferrer">${esc(target.label)} ↗</a>`:'';
  const verification=c.verified_at?'검증 기록 '+esc(String(c.verified_at).slice(0,10)):'검증 기록 없음';
- return `<div class="contact-entry"><b>${esc(c.organization)}</b>${contact}<div class="contact-links">${phone}${email}</div><small>${verification} · 출처: ${esc(c.source||'미확인')} · 갱신 ${esc(c.updated_at?String(c.updated_at).slice(0,10):'미확인')} ${url}</small></div>`;
+ return `<div class="contact-entry"><b>${esc(c.organization)}</b>${contact}<div class="contact-links">${phone}${email}</div>${c.excerpt?`<small class="contact-evidence">근거: ${esc(c.excerpt)}</small>`:''}<small>${verification} · 출처: ${esc(c.source||'미확인')} · 갱신 ${esc(c.updated_at?String(c.updated_at).slice(0,10):'미확인')} ${url}</small></div>`;
 }
 window.detail=async id=>{
  try{
@@ -72,8 +72,8 @@ window.detail=async id=>{
  const contacts=[...new Map((p.contacts||[]).map(c=>[JSON.stringify([c.role,c.organization,c.department,c.person_name,c.phone,c.email,c.source]),c])).values()];
  const phaseHtml=phaseHistoryHtml(p.phaseProjects||[]);
  const noticesHtml=relatedNoticesHtml(p.relatedNotices||[]);
- const roles=['client','designer','supervisor','contractor'];
- const contactHtml=roles.map(role=>`<section class="role-section"><div class="role-heading"><h4>${roleLabels[role]}</h4><span class="role-count">${contacts.filter(c=>c.role===role).length}개</span></div>${contacts.filter(c=>c.role===role).length?contacts.filter(c=>c.role===role).map(contactCard).join(''):`<div class="empty-contact">현재 확인된 ${roleLabels[role]} 담당자 연락처가 없습니다. 외부 데이터 연계로 보완 예정입니다.</div>`}</section>`).join('');
+ const roles=Object.keys(roleLabels);
+ const contactHtml=roles.map(role=>`<section class="role-section"><div class="role-heading"><h4>${roleLabels[role]}</h4><span class="role-count">${contacts.filter(c=>c.role===role).length}개</span></div>${contacts.filter(c=>c.role===role).length?contacts.filter(c=>c.role===role).map(contactCard).join(''):`<div class="empty-contact">현재 확인된 ${roleLabels[role]} 정보가 없습니다.</div>`}</section>`).join('');
  $("modalBody").innerHTML=`<span class="eyebrow">BUILD SIGNAL · 프로젝트 상세</span><h2 class="project-detail-title">${esc(p.name)}</h2><p class="muted">${esc(p.source==='g2b_bid'?'나라장터 공고 기반 프로젝트':p.source==='demo'?'가상 데모 프로젝트':'프로젝트 정보')}</p><div class="detail-grid">${fields.map(([k,v])=>`<div class="detail-item"><small>${k}</small><b>${esc(v||"확인되지 않음")}</b></div>`).join("")}</div><div class="contact-section-title"><h3>참여 업체 및 담당자 연락처</h3></div><div class="roles-grid">${contactHtml}</div>${noticesHtml?'<section><h3>관련 입찰공고</h3><p>같은 사업으로 연결된 공종별 공고와 담당자 연락처입니다.</p><div class="trade-grid">'+noticesHtml+'</div></section>':''}${environmentReviewHtml(p.environmentalReviews||[])}${architecturalReviewHtml(p.architecturalReviews||[])}${phaseHtml}${hubConstructionHtml(p.hubConstruction||[])}${window.awardHistoryHtml(p.awards||[])}<div class="pipeline"><button class="button ${p.favorite?"primary":"light"}" id="favBtn">${p.favorite?"★ 관심 해제":"☆ 관심 등록"}</button><label>영업 단계<select id="pipeStatus"><option value="NEW">신규</option><option value="CONTACTED">접촉</option><option value="MEETING">미팅</option><option value="PROPOSAL">제안</option><option value="WON">수주</option><option value="LOST">실패</option></select></label></div><label class="note-label">영업 메모<textarea id="pipeNote" rows="3">${esc(p.pipeline?.note||'')}</textarea></label><button class="button primary" id="savePipeline">영업정보 저장</button>${ProjectSource.footer(p)}`;
  $("pipeStatus").value=p.pipeline?.status||"NEW";
  $("favBtn").onclick=async()=>{await api(`/api/projects/${id}/favorite`,{method:"POST"});detail(id);};

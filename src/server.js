@@ -994,7 +994,7 @@ app.get("/api/projects", async (req, res) => {
     if (selectedStage) add(selectedStage, "p.stage = ?");
     if (type) add(`%${String(type).slice(0,80)}%`, "p.building_type ILIKE ?");
     if (contact === 'any') where.push("(EXISTS (SELECT 1 FROM project_contacts pc WHERE pc.project_id=p.id) OR EXISTS(SELECT 1 FROM project_party_evidence pe WHERE pe.project_id=p.id) OR EXISTS(SELECT 1 FROM project_group_contacts gc WHERE gc.group_id=p.project_group_id))");
-    if (['client','designer','supervisor','contractor','owner','developer','applicant','operator'].includes(contact)) add(contact, "(EXISTS (SELECT 1 FROM project_contacts pc WHERE pc.project_id=p.id AND pc.role=?) OR EXISTS(SELECT 1 FROM project_party_evidence pe WHERE pe.project_id=p.id AND pe.role=?) OR EXISTS(SELECT 1 FROM project_group_contacts gc WHERE gc.group_id=p.project_group_id AND gc.role=?))");
+    if (['investor','client','designer','supervisor','contractor','owner','developer','applicant','operator'].includes(contact)) add(contact, "(EXISTS (SELECT 1 FROM project_contacts pc WHERE pc.project_id=p.id AND pc.role=?) OR EXISTS(SELECT 1 FROM project_party_evidence pe WHERE pe.project_id=p.id AND pe.role=?) OR EXISTS(SELECT 1 FROM project_group_contacts gc WHERE gc.group_id=p.project_group_id AND gc.role=?))");
     if(opportunity.minArea!==null){params.push(opportunity.minArea);where.push(opportunity.includeUnknownArea?`(p.area_sqm >= $${params.length} OR p.area_sqm IS NULL OR p.area_sqm<=0)`:`p.area_sqm >= $${params.length}`);}
     if(opportunity.phase==='early')where.push("p.stage IN ('REVIEW','PERMIT')");
     const dateColumn = dateField === "collected" ? "p.created_at::date" : "CASE WHEN p.stage = 'PERMIT' THEN p.permit_date WHEN p.stage = 'STARTED' THEN p.start_date WHEN p.stage = 'BID' THEN p.source_updated_at WHEN p.stage = 'COMPLETED' THEN p.completion_date ELSE COALESCE(p.permit_date,p.start_date,p.source_updated_at) END";
@@ -1168,7 +1168,7 @@ app.post('/api/admin/project-groups/:id/contacts',loadUser,requireAdminRole,asyn
   const phone=String(req.body?.phone||'').trim().slice(0,80)||null;
   const email=String(req.body?.email||'').trim().slice(0,200)||null;
   const sourceUrl=String(req.body?.source_url||'').trim().slice(0,1000);
-  if(!['client','designer','supervisor','contractor'].includes(role)||!organization)
+  if(!['investor','client','owner','developer','applicant','designer','supervisor','contractor','operator'].includes(role)||!organization)
     return res.status(400).json({error:'참여기관 유형과 기관명은 필수입니다.'});
   let url;
   try{url=new URL(sourceUrl);}catch{return res.status(400).json({error:'근거가 되는 공개자료 URL을 입력하세요.'});}
@@ -1267,7 +1267,8 @@ app.get("/api/projects/:id", async (req, res) => {
     const directory=await directoryMatches(query,evidence.rows);
     const architecture=await query('SELECT a.*,p.source_updated_at AS review_date FROM architectural_review_details a JOIN projects p ON p.id=a.project_id WHERE a.project_id=ANY($1::bigint[])',[ids]);
     const environmental=await query('SELECT e.*,p.source_updated_at AS notice_date FROM environment_review_details e JOIN projects p ON p.id=e.project_id WHERE e.project_id=ANY($1::bigint[])',[ids]);
-    res.json({ ...r.rows[0], contacts: [...contacts.rows,...groupContacts.rows],relatedNotices:notices.rows,awards:awards.rows,hubConstruction:hubChecks.rows,partyEvidence:evidence.rows,companyDirectory:directory,environmentalReviews:environmental.rows,architecturalReviews:architecture.rows,directoryCoverage:coverageSummary((await query('SELECT source,last_success_at,last_error,record_count FROM directory_sync_state')).rows),phaseProjects:phases.rows,masterProjectId:masterId,favorite: !!f.rowCount, pipeline: s.rows[0] || { status: "NEW", note: "" } });
+    const partyContacts=evidence.rows.map(e=>({role:e.role,organization:e.organization,department:e.department,person_name:e.person_name,phone:e.phone,email:e.email,source:e.origin||'공개 원문 근거',source_url:e.source_url,verified_at:null,updated_at:e.observed_at,excerpt:e.excerpt,observed_stage:e.observed_stage}));
+    res.json({ ...r.rows[0], contacts: [...contacts.rows,...groupContacts.rows,...partyContacts],relatedNotices:notices.rows,awards:awards.rows,hubConstruction:hubChecks.rows,partyEvidence:evidence.rows,companyDirectory:directory,environmentalReviews:environmental.rows,architecturalReviews:architecture.rows,directoryCoverage:coverageSummary((await query('SELECT source,last_success_at,last_error,record_count FROM directory_sync_state')).rows),phaseProjects:phases.rows,masterProjectId:masterId,favorite: !!f.rowCount, pipeline: s.rows[0] || { status: "NEW", note: "" } });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

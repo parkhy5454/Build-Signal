@@ -3,15 +3,15 @@ const cheerio=require('cheerio');
 const {PDFParse}=require('pdf-parse');
 const BOARD='https://www.ulsannamgu.go.kr/cop/bbs/selectBoardList.do?bbsId=resultBuild';
 const PDF='https://www.gunsan.go.kr/_cms/board/eFileDownload/111/9829609/46d69c01c863642a17e39fe63dc98d0c';
-const ROLES=['owner','developer','applicant','designer','contractor','supervisor','operator'];
-const STAGES=['REVIEW','PERMIT','STARTED','COMPLETED'];
+const ROLES=['investor','client','owner','developer','applicant','designer','contractor','supervisor','operator'];
+const STAGES=['REVIEW','DESIGN','PERMIT','BID','CONTRACT','AWARDED','STARTED','COMPLETED'];
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 const clean=value=>String(value||'').replace(/[\t ]+/g,' ').trim();
-function officialUrl(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&u.hostname.endsWith('.go.kr')?u.href:null;}catch{return null;}}
+function officialUrl(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&u.hostname.includes('.')?u.href:null;}catch{return null;}}
 function normalizeEvidence(input){
  const role=String(input.role||''),organization=clean(input.organization),url=officialUrl(input.source_url);
  const stage=input.stage||'REVIEW',scope=input.contact_scope||'company';
- if(!ROLES.includes(role)||!STAGES.includes(stage)||!organization||organization.length>200||!url||!['company','department','project'].includes(scope))throw Error('역할·업체명·단계·공식 출처 URL을 확인하세요.');
+ if(!ROLES.includes(role)||!STAGES.includes(stage)||!organization||organization.length>200||!url||!['company','department','project'].includes(scope))throw Error('역할·업체명·단계·HTTPS 공개 출처 URL을 확인하세요.');
  const organizationAddress=clean(input.organization_address),registrationNo=clean(input.registration_no);
  if(organizationAddress.length>500||registrationNo.length>100)throw Error('사업장 주소·등록번호가 너무 깁니다.');
  const phone=clean(input.phone),email=clean(input.email),person=clean(input.person_name),department=clean(input.department),excerpt=clean(input.excerpt);

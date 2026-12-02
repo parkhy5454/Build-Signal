@@ -89,8 +89,8 @@ async function saveDetail(transaction,token,project,record){
     if(!id)throw Error('HUB 참여업체 근거 저장 확인 실패');ids.push(String(id));
    }
    await q("DELETE FROM project_contacts WHERE project_id=$1 AND source='hub_construction'",[project.id]);
-   for(const e of record.parties.filter(e=>['designer','contractor','supervisor'].includes(e.role)))await q(`INSERT INTO project_contacts(project_id,role,organization,phone,source,source_url)
-    VALUES($1,$2,$3,$4,'hub_construction',$5) ON CONFLICT(project_id,role,organization,source) DO UPDATE SET phone=EXCLUDED.phone,source_url=EXCLUDED.source_url,updated_at=NOW()`,[project.id,e.role,e.organization,e.phone,PAGE]);
+   for(const e of record.parties)await q(`INSERT INTO project_contacts(project_id,role,organization,phone,email,person_name,department,source,source_url)
+    VALUES($1,$2,$3,$4,$5,$6,$7,'hub_construction',$8) ON CONFLICT(project_id,role,organization,source) DO UPDATE SET phone=EXCLUDED.phone,email=EXCLUDED.email,person_name=EXCLUDED.person_name,department=EXCLUDED.department,source_url=EXCLUDED.source_url,updated_at=NOW()`,[project.id,e.role,e.organization,e.phone,e.email,e.person_name,e.department,PAGE]);
    if(record.actualStart)await q(`UPDATE projects SET start_date=COALESCE(start_date,$2::date),stage=CASE
     WHEN completion_date IS NOT NULL OR stage='COMPLETED' THEN 'COMPLETED'
     ELSE 'STARTED' END,updated_at=NOW()

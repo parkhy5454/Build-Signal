@@ -71,7 +71,7 @@ SELECT json_build_object(
   'with_phone',COUNT(*) FILTER(WHERE ${phone('a.company_phone')})::int,'latest_checked',MAX(a.last_seen_at)) FROM construction_awards a),
  'collection',COALESCE((SELECT json_agg(json_build_object('source',source,'last_success_at',last_success_at,'has_error',last_error IS NOT NULL) ORDER BY source) FROM auto_ingest_state),'[]'::json)
 ) AS report`;
-const ROLES=['client','owner','developer','applicant','designer','supervisor','contractor','operator'];
+const ROLES=['investor','client','owner','developer','applicant','designer','supervisor','contractor','operator'];
 const STAGES=['REVIEW','PERMIT','STARTED','COMPLETED','BID','UNKNOWN'];
 async function readDataReadiness(query,{provinces=[],env=process.env}={}){
  const data=(await query(DATA_READINESS_SQL)).rows[0].report;

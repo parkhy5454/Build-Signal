@@ -204,13 +204,17 @@ async function initDb() {
     ALTER TABLE review_extracted_projects ADD COLUMN IF NOT EXISTS is_current BOOLEAN NOT NULL DEFAULT TRUE;
     CREATE TABLE IF NOT EXISTS project_party_evidence (
       id BIGSERIAL PRIMARY KEY,project_id BIGINT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-      role TEXT NOT NULL CHECK(role IN ('owner','developer','applicant','designer','contractor','supervisor','operator')),
+      role TEXT NOT NULL CHECK(role IN ('investor','client','owner','developer','applicant','designer','contractor','supervisor','operator')),
       organization TEXT NOT NULL,person_name TEXT,department TEXT,phone TEXT,email TEXT,
       contact_scope TEXT NOT NULL CHECK(contact_scope IN ('company','department','project')),
-      observed_stage TEXT NOT NULL CHECK(observed_stage IN ('REVIEW','PERMIT','STARTED','COMPLETED')),
+      observed_stage TEXT NOT NULL CHECK(observed_stage IN ('REVIEW','DESIGN','PERMIT','BID','CONTRACT','AWARDED','STARTED','COMPLETED')),
       source_url TEXT NOT NULL,excerpt TEXT NOT NULL DEFAULT '',fingerprint TEXT NOT NULL UNIQUE,
       origin TEXT NOT NULL,observed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE project_party_evidence DROP CONSTRAINT IF EXISTS project_party_evidence_role_check;
+    ALTER TABLE project_party_evidence ADD CONSTRAINT project_party_evidence_role_check CHECK(role IN ('investor','client','owner','developer','applicant','designer','contractor','supervisor','operator'));
+    ALTER TABLE project_party_evidence DROP CONSTRAINT IF EXISTS project_party_evidence_observed_stage_check;
+    ALTER TABLE project_party_evidence ADD CONSTRAINT project_party_evidence_observed_stage_check CHECK(observed_stage IN ('REVIEW','DESIGN','PERMIT','BID','CONTRACT','AWARDED','STARTED','COMPLETED'));
     CREATE INDEX IF NOT EXISTS idx_party_evidence_project ON project_party_evidence(project_id,observed_at DESC);
     ALTER TABLE project_party_evidence ADD COLUMN IF NOT EXISTS organization_address TEXT;
     ALTER TABLE project_party_evidence ADD COLUMN IF NOT EXISTS registration_no TEXT;
@@ -294,7 +298,7 @@ async function initDb() {
     CREATE TABLE IF NOT EXISTS project_contacts (
       id BIGSERIAL PRIMARY KEY,
       project_id BIGINT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-      role TEXT NOT NULL CHECK (role IN ('client','designer','supervisor','contractor')),
+      role TEXT NOT NULL CHECK (role IN ('investor','client','owner','developer','applicant','designer','supervisor','contractor','operator')),
       organization TEXT NOT NULL,
       department TEXT,
       person_name TEXT,
@@ -306,6 +310,8 @@ async function initDb() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE(project_id,role,organization,source)
     );
+    ALTER TABLE project_contacts DROP CONSTRAINT IF EXISTS project_contacts_role_check;
+    ALTER TABLE project_contacts ADD CONSTRAINT project_contacts_role_check CHECK(role IN ('investor','client','owner','developer','applicant','designer','supervisor','contractor','operator'));
     CREATE INDEX IF NOT EXISTS idx_project_contacts_project ON project_contacts(project_id);
     CREATE INDEX IF NOT EXISTS idx_project_contacts_role ON project_contacts(role);
     -- Promote the verified actual start dates that older collector versions kept only in HUB checks.
@@ -333,7 +339,7 @@ async function initDb() {
     CREATE TABLE IF NOT EXISTS project_group_contacts (
       id BIGSERIAL PRIMARY KEY,
       group_id BIGINT NOT NULL REFERENCES project_groups(id) ON DELETE CASCADE,
-      role TEXT NOT NULL CHECK(role IN ('client','designer','supervisor','contractor')),
+      role TEXT NOT NULL CHECK(role IN ('investor','client','owner','developer','applicant','designer','supervisor','contractor','operator')),
       organization TEXT NOT NULL,
       department TEXT,
       person_name TEXT,
@@ -345,6 +351,8 @@ async function initDb() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE(group_id,role,organization,source)
     );
+    ALTER TABLE project_group_contacts DROP CONSTRAINT IF EXISTS project_group_contacts_role_check;
+    ALTER TABLE project_group_contacts ADD CONSTRAINT project_group_contacts_role_check CHECK(role IN ('investor','client','owner','developer','applicant','designer','supervisor','contractor','operator'));
     CREATE INDEX IF NOT EXISTS idx_group_contacts_group ON project_group_contacts(group_id);
     ALTER TABLE projects ADD COLUMN IF NOT EXISTS project_group_id BIGINT REFERENCES project_groups(id) ON DELETE SET NULL;
     CREATE INDEX IF NOT EXISTS idx_projects_group ON projects(project_group_id);
