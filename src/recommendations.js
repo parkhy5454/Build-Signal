@@ -1,6 +1,6 @@
 const {profiles}=require('./scoring');
 const {UNIFIED_PROJECTS}=require('./unified-projects');
-const {STALE_COMPLETED_SQL}=require('./project-search-options');
+const {COMPLETED_EXCLUDED_SQL}=require('./project-search-options');
 const FAMILIES=[
  {label:'호텔 객실제어',aliases:['호텔객실제어','객실제어','객실관리','grms'],types:['숙박시설'],terms:['호텔','리조트','객실']},
  {label:'조명·조명제어',aliases:['조명','lighting'],types:['업무시설','숙박시설','판매시설','교육연구시설','의료시설'],terms:['조명','전기공사','스마트빌딩']},
@@ -28,7 +28,7 @@ function recommendationQuery(options,regionAliases){
  const args=[],bind=v=>{args.push(v);return '$'+args.length;};
  const types=bind(options.types.map(pattern)),terms=bind(options.terms.map(pattern)),stages=bind(options.stages);
  const typeMatch=`COALESCE(p.building_type,'') ILIKE ANY(${types}::text[])`,termMatch=`(COALESCE(p.name,'')||' '||COALESCE(p.building_type,'')) ILIKE ANY(${terms}::text[])`;
- const where=["p.source<>'demo'",STALE_COMPLETED_SQL,"(SELECT BOOL_OR(r.is_current) FROM review_extracted_projects r WHERE r.project_id=p.id) IS DISTINCT FROM FALSE"];
+ const where=["p.source<>'demo'",COMPLETED_EXCLUDED_SQL,"(SELECT BOOL_OR(r.is_current) FROM review_extracted_projects r WHERE r.project_id=p.id) IS DISTINCT FROM FALSE"];
  if(options.region)where.push(`p.region ILIKE ANY(${bind(regionAliases(options.region).map(pattern))}::text[])`);
  if(options.district)where.push(`${districtExpression()}=${bind(options.district)}`);
  const cte=UNIFIED_PROJECTS+`, recommendation_signals AS (

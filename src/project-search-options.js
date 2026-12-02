@@ -6,7 +6,6 @@ function opportunityOptions(input={}){
  return {minArea,includeUnknownArea:input.unknownArea==='1',sort,phase};
 }
 function opportunityOrder(sort){return {priority:"CASE p.stage WHEN 'REVIEW' THEN 0 WHEN 'PERMIT' THEN 1 WHEN 'STARTED' THEN 2 WHEN 'BID' THEN 3 ELSE 4 END",area:'p.area_sqm DESC NULLS LAST',recent:'p.updated_at DESC'}[sort];}
-// 사용승인(준공) 후 1년이 지난 현장은 영업 목록에서 제외합니다. 사용승인일이 없는 준공 현장은 제외하지 않습니다.
-// 호출하는 쿼리는 projects 테이블에 'p' 별칭을 써야 합니다.
-const STALE_COMPLETED_SQL="NOT (p.stage='COMPLETED' AND COALESCE(p.completion_date < CURRENT_DATE - INTERVAL '1 year', FALSE))";
-module.exports={opportunityOptions,opportunityOrder,STALE_COMPLETED_SQL};
+// 준공(COMPLETED) 현장은 영업 목록에서 모두 제외합니다. 호출하는 쿼리는 projects 테이블에 'p' 별칭을 써야 합니다.
+const COMPLETED_EXCLUDED_SQL="COALESCE(p.stage,'') <> 'COMPLETED'";
+module.exports={opportunityOptions,opportunityOrder,COMPLETED_EXCLUDED_SQL};
