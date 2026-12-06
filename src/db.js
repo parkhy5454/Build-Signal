@@ -38,7 +38,7 @@ async function initDb() {
       last_attempt_at TIMESTAMPTZ,last_success_at TIMESTAMPTZ,last_error TEXT,
       lease_token TEXT,lease_until TIMESTAMPTZ,call_day DATE,daily_calls INTEGER NOT NULL DEFAULT 0
     );
-    INSERT INTO auto_ingest_state(source) VALUES('permits'),('bids'),('awards'),('hub_construction'),('early'),('environment_review'),('seoul_review'),('national_review'),('review_extract') ON CONFLICT DO NOTHING;
+    INSERT INTO auto_ingest_state(source) VALUES('permits'),('bids'),('awards'),('awards_services'),('hub_construction'),('early'),('environment_review'),('seoul_review'),('national_review'),('review_extract') ON CONFLICT DO NOTHING;
     CREATE TABLE IF NOT EXISTS construction_awards (
       id BIGSERIAL PRIMARY KEY,event_key TEXT NOT NULL UNIQUE,notice_no TEXT NOT NULL,notice_ord TEXT NOT NULL,
       classification_no TEXT NOT NULL,rebid_no TEXT NOT NULL,name TEXT NOT NULL,winner TEXT NOT NULL,business_no TEXT,
@@ -47,6 +47,11 @@ async function initDb() {
     );
     CREATE INDEX IF NOT EXISTS idx_awards_notice ON construction_awards(notice_no,notice_ord);
     CREATE INDEX IF NOT EXISTS idx_awards_date ON construction_awards(award_date DESC);
+    ALTER TABLE construction_awards ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'works';
+    CREATE TABLE IF NOT EXISTS award_scan_services (
+      id INTEGER PRIMARY KEY CHECK(id=1),window_from TIMESTAMPTZ NOT NULL,window_to TIMESTAMPTZ NOT NULL,
+      next_page INTEGER NOT NULL DEFAULT 1 CHECK(next_page>0),total_count INTEGER,seen_keys JSONB NOT NULL DEFAULT '[]'::jsonb
+    );
     CREATE TABLE IF NOT EXISTS award_scan (
       id INTEGER PRIMARY KEY CHECK(id=1),window_from TIMESTAMPTZ NOT NULL,window_to TIMESTAMPTZ NOT NULL,
       next_page INTEGER NOT NULL DEFAULT 1 CHECK(next_page>0),total_count INTEGER,seen_keys JSONB NOT NULL DEFAULT '[]'::jsonb

@@ -1883,6 +1883,7 @@ app.get("/login", (req,res)=>res.sendFile(path.join(__dirname,"..","public","log
 const hubCollector=createHubCollector({query,transaction});
 app.get("/api/ingestion/hub-construction",async(req,res)=>{try{res.json(await hubConstructionStatus(query));}catch{res.status(500).json({error:"HUB 관계자 연계 현황 조회 실패"});}});
 const awardCollector=createAwardCollector({query,transaction});
+const awardServicesCollector=createAwardCollector({query,transaction,operation:'services'});
 registerAwardRoutes(app,{query,regionAliases,loadUser});
 const earlyCollector=createEarlyCollector({query,transaction});
 const directorySync=createDirectorySync({query,transaction});
@@ -1978,6 +1979,6 @@ async function start() {
       ON CONFLICT(email) DO UPDATE SET password_hash=EXCLUDED.password_hash,role='admin',status='approved'`,[email,hash]);
   }
   const port = process.env.PORT || 10000;
-  app.listen(port, () => {console.log(`BUILD SIGNAL listening on ${port}`);automaticIngest.start();awardCollector.start();hubCollector.start();earlyCollector.start();directorySync.start();environmentCollector.start();seoulCollector.start();nationalReviewCollector.start();reviewExtractor.start();});
+  app.listen(port, () => {console.log(`BUILD SIGNAL listening on ${port}`);automaticIngest.start();awardCollector.start();awardServicesCollector.start();hubCollector.start();earlyCollector.start();directorySync.start();environmentCollector.start();seoulCollector.start();nationalReviewCollector.start();reviewExtractor.start();});
 }
 start().catch(e => { console.error("Startup failed:", e); process.exit(1); });
